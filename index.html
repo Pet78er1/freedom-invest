@@ -23,7 +23,7 @@
 </form>
 </section>
 <section id="analysis" class="tab-panel" hidden><article class="card"><div class="advisor"><div class="avatar" aria-hidden="true">A</div><div><h2>Alex analys</h2><p class="muted">Långsiktigt perspektiv · 5–10 år</p></div></div><p>Vi granskar trend, risk och bolagens utveckling innan vi agerar.</p><div class="holding"><span>MA50</span><span class="muted">50-dagars medelvärde</span></div><div class="holding"><span>MA200</span><span class="muted">200-dagars medelvärde</span></div><div class="holding"><span>RSI (vecka)</span><span class="muted">Överköpt / översålt</span></div><p class="notice">Tekniska indikatorer och aktuella kurser är ännu inte anslutna. Inga köp- eller säljråd baseras på saknade data.</p></article><article class="card"><h3>Preliminär plan</h3><div class="decision"><span>Paratus Energy Services</span><span class="pill">Behåll</span></div><div class="decision"><span>Avino Silver & Gold Mines</span><span class="pill">Behåll</span></div><p class="muted">Senast noterade planbeslut: behåll båda och avvakta nya köp. Stäm av mot aktuellt konto och marknadsläge.</p></article></section>
-<section id="decisions" class="tab-panel" hidden><article class="card"><h2>Dina beslut</h2><p class="muted">Senast registrerade planbeslut (29 november 2026):</p><div class="decision"><span>Behåll Paratus Energy Services</span><span class="pill">Godkänt</span></div><div class="decision"><span>Behåll Avino Silver & Gold Mines</span><span class="pill">Godkänt</span></div><div class="decision"><span>Avvakta nya köp</span><span class="pill">Godkänt</span></div><p class="notice">Detta är sparade planbeslut, inte bekräftelse på att någon affär har genomförts. Appen lägger inte order.</p></article></section><footer class="notice">FREEDOM INVEST · Testversion. Ingen automatisk handel eller livekursdata ännu.</footer></main>
+<section id="decisions" class="tab-panel" hidden><article class="card"><h2>Dina beslut</h2><p class="muted">Senast registrerade planbeslut (29 november 2026):</p><div class="decision"><span>Behåll Paratus Energy Services</span><span class="pill">Godkänt</span></div><div class="decision"><span>Behåll Avino Silver & Gold Mines</span><span class="pill">Godkänt</span></div><div class="decision"><span>Avvakta nya köp</span><span class="pill">Godkänt</span></div><p class="notice">Detta är sparade planbeslut, inte bekräftelse på att någon affär har genomförts. Appen lägger inte order.</p></article></section><footer class="notice">FREEDOM INVEST · Bildavläsning v4. Ingen automatisk handel eller livekursdata ännu.</footer></main>
 <script>
 const welcome=document.getElementById('welcome'),app=document.getElementById('app'),enter=document.getElementById('enter');
 function pling(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C(),o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.setValueAtTime(880,c.currentTime);o.frequency.exponentialRampToValueAtTime(1320,c.currentTime+.09);g.gain.setValueAtTime(.0001,c.currentTime);g.gain.exponentialRampToValueAtTime(.16,c.currentTime+.012);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.28);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.29);o.onended=()=>c.close()}catch(e){}}
@@ -37,29 +37,20 @@ let ocrBusy=false;
 const ocrLabels={paratusShares:"Paratus antal",avinoShares:"Avino antal",paratusAvg:"Paratus inköpskurs (NOK)",avinoAvg:"Avino inköpskurs (USD)",paratusPrice:"Paratus aktuell kurs (NOK)",avinoPrice:"Avino aktuell kurs (USD)",paratusDayPct:"Paratus idag (%)",avinoDayPct:"Avino idag (%)",totalValue:'Totalt kontovärde (kr)',cashAmount:'Tillgängligt för köp (kr)',weekChange:'Veckans utveckling (kr)',dayPct:'Aktier idag (%)',paratusValue:'Paratus värde (kr)',avinoValue:'Avino värde (kr)',paratusProfit:'Paratus sedan köp (kr)',avinoProfit:'Avino sedan köp (kr)'};
 function loadOCR(){if(window.Tesseract)return Promise.resolve();return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';script.onload=resolve;script.onerror=()=>{script.remove();reject(new Error('OCR kunde inte laddas'))};document.head.append(script)})}
 function parseOCR(raw){
- const t=raw.replace(/[−–]/g,'-').replace(/\u00a0/g,' ');
- const n='([+-]?\\s*\\d+(?:[ .]\\d{3})*(?:,\\d+)?)';
- const out={},number=x=>Number(x.replace(/[ .]/g,'').replace(',','.'));
+ const t=raw.normalize('NFKC').replace(/[−–]/g,'-').replace(/\r/g,'').replace(/[ \t]+/g,' ');
+ const n='([+-]? *\\d+(?:[ .]\\d{3})*(?:[,.]\\d{1,2})?)';
+ const out={},number=x=>Number(x.replace(/ /g,'').replace(',','.'));
  function match(pattern,keys,source=t){const m=source.match(new RegExp(pattern,'i'));if(m)keys.forEach((k,i)=>{const v=number(m[i+1]);if(Number.isFinite(v))out[k]=v})}
- match('Tillg(?:ängligt|\\.)?\\s*för köp\\s+Totalt värde[^\\n]*\\n\\s*'+n+'\\s*kr\\s*'+n+'\\s*kr',['cashAmount','totalValue']);
+ match('Tillg[^\\n]*?för köp[^\\n]*?Totalt värde[^\\n]*\\n\\s*'+n+'\\s*kr\\s*'+n+'\\s*kr',['cashAmount','totalValue']);
+ if(out.totalValue===undefined)match('Totalt värde[^\\n]*\\n\\s*'+n+'\\s*kr',['totalValue']);
+ if(out.cashAmount===undefined)match('Tillg[^\\n]*?för köp[^\\n]*\\n\\s*'+n+'\\s*kr',['cashAmount']);
  match('(?:Utv\\.?|Utveckling)\\s*1 vecka[^\\n]*\\n\\s*'+n+'\\s*kr',['weekChange']);
- match('AKTIER[^\\n]*?([+-]\\d+,\\d+)\\s*%',['dayPct']);
+ match('AKTIER[^\\n]*?([+-]\\d+,\\d{1,2})\\s*%',['dayPct']);
  for(const [name,currency,prefix] of [['Avino','USD','avino'],['Paratus','NOK','paratus']]){
  const start=t.search(new RegExp(name,'i'));if(start<0)continue;const block=t.slice(start).split(new RegExp(prefix==='avino'?'Paratus':'Avino','i'))[0];
  match(n+'\\s*%\\s*'+n+'\\s*'+currency+'\\s*'+n+'\\s*kr\\s*'+n+'\\s*kr',[prefix+'DayPct',prefix+'Price',prefix+'Profit',prefix+'Value'],block);
  match(n+'\\s*'+currency+'\\s*'+n+'\\s*'+currency+'\\s*'+n+'\\s*%\\s*(\\d+)\\s*st',[prefix+'DailyCurrency',prefix+'Avg',prefix+'SincePct',prefix+'Shares'],block);
  }
- return {...parseOCRLegacy(raw),...out};
-}
-function parseOCRLegacy(raw){
- const t=raw.replace(/[−–]/g,'-').replace(/\u00a0/g,' ');
- const num='([+-]?\\s*\\d+(?:[ .]\\d{3})*(?:,\\d+)?)';
- const out={};
- function get(id,label,unit){const m=t.match(new RegExp(label+'[ \\t:]*\\n?[ \\t]*'+num+'[ \\t]*'+unit,'i'));if(m){const v=Number(m[1].replace(/[ .]/g,'').replace(',','.'));if(Number.isFinite(v))out[id]=v}}
- get('totalValue','(?:totalt(?: kontovärde)?|kontovärde|totalt värde)','kr');
- get('cashAmount','(?:tillgängligt för köp|köpkraft)','kr');
- get('weekChange','(?:utveckling (?:1|en) vecka|senaste veckan|veckans utveckling|1 vecka)','kr');
- get('dayPct','(?:aktier idag|utveckling idag)','%');
  return out;
 }
 document.getElementById('avanzaImage').addEventListener('change',async e=>{
