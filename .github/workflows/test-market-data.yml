@@ -1,0 +1,37 @@
+name: Test EODHD market data
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/test-market-data.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check historical data availability
+        env:
+          EODHD_API_KEY: ${{ secrets.EODHD_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os, urllib.request, urllib.parse, json, datetime, math
+          key = os.environ.get('EODHD_API_KEY')
+          if not key:
+              raise SystemExit('Missing EODHD secret')
+          failed = False
+          for symbol in ['PLSV.OL','ASM.US']:
+              try:
+                  today = datetime.date.today()
+                  query = urllib.parse.urlencode({'api_token':key,'fmt':'json','period':'d','from':today-datetime.timedelta(days=365)})
+                  with urllib.request.urlopen('https://eodhd.com/api/eod/'+symbol+'?'+query, timeout=30) as response:
+                      data = json.load(response)
+                  dates = {datetime.date.fromisoformat(r['date']) for r in data if math.isfinite(float(r['close'])) and float(r['close']) > 0}
+                  ok = len(dates)>=200 and (today-max(dates)).days<=7
+                  print(symbol, 'valid days:',len(dates),'latest:',max(dates),'PASS' if ok else 'FAIL')
+                  failed |= not ok
+              except Exception as e:
+                  print(symbol, 'FAIL', type(e).__name__, getattr(e,'code',''))
+                  failed = True
+          raise SystemExit(int(failed))
+          PY
