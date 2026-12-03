@@ -1,6 +1,9 @@
 name: EODHD private connection test
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/eodhd-private-test.yml'
 permissions:
   contents: read
 jobs:
@@ -10,13 +13,13 @@ jobs:
     steps:
       - name: Validate private connection without exposing data
         env:
-          EODHD_API_TOKEN: ${{ secrets.EODHD_API_TOKEN }}
+          EODHD_API_TOKEN: ${{ secrets.EODHD_API_KEY || secrets.EODHD_API_TOKEN }}
         run: |
           python3 - <<'PY'
           import os, urllib.request, urllib.parse, urllib.error, json, datetime, math
           token = os.environ.get("EODHD_API_TOKEN")
           if not token:
-              raise SystemExit("Missing EODHD_API_TOKEN secret")
+              raise SystemExit("Missing repository secret EODHD_API_KEY or EODHD_API_TOKEN")
           today = datetime.date.today()
           query = urllib.parse.urlencode({"api_token": token, "fmt": "json", "period": "d", "from": str(today-datetime.timedelta(days=365))})
           try:
