@@ -1,0 +1,77 @@
+name: Weekly private market validation
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 15 * * 0'
+  push:
+    paths:
+      - '.github/workflows/weekly-market.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      EODHD_TOKEN: ${{ secrets.EODHD_API_KEY || secrets.EODHD_API_TOKEN }}
+    steps:
+      - name: Fetch and validate without publishing prices
+        run: |
+          python3 - <<'PY'
+          import os, datetime as dt, json, math, urllib.request, urllib.parse, urllib.error
+          token = os.environ.get('EODHD_TOKEN')
+          if not token:
+              raise SystemExit('Missing EODHD secret')
+          symbols = ['INVE-B.ST','SAAB-B.ST','ATCO-A.ST','ABB.ST','PLSV.OL','AKRBP.OL','EQNR.OL','DNB.OL','HAUTO.OL','ASM.US','GOOGL.US','MSFT.US','NVDA.US','AVGO.US','TSLA.US','RKLB.US']
+          today = dt.datetime.now(dt.timezone.utc).date()
+          failed = False
+          for symbol in symbols:
+              try:
+                  q = urllib.parse.urlencode({'api_token':token,'fmt':'json','period':'d','from':str(today-dt.timedelta(days=730))})
+                  with urllib.request.urlopen('https://eodhd.com/api/eod/'+symbol+'?'+q,timeout=20) as response:
+                      data = json.load(response)
+                  if not isinstance(data,list):
+                      raise ValueError()
+                  rows = {}
+                  for row in data:
+                      day = dt.date.fromisoformat(row['date'])
+                      price = float(row['adjusted_close'])
+                      if day <= today and math.isfinite(price) and price > 0:
+                          rows[day] = price
+                  dates = sorted(rows)
+                  if len(dates)<200 or (today-dates[-1]).days>7:
+                      print(symbol, 'FAIL: insufficient or stale history')
+                      failed = True
+                      continue
+                  prices = [rows[d] for d in dates]
+                  ma50 = sum(prices[-50:])/50
+                  ma200 = sum(prices[-200:])/200
+                  momentum = prices[-1]/prices[-22]-1
+                  weeks = {}
+                  for d in dates:
+                      monday = d-dt.timedelta(days=d.weekday())
+                      if monday+dt.timedelta(days=6)<today or (today.weekday()==6 and monday+dt.timedelta(days=6)==today):
+                          weeks[monday]=rows[d]
+                  closes = [weeks[w] for w in sorted(weeks)]
+                  changes = [b-a for a,b in zip(closes,closes[1:])]
+                  if len(changes)<14:
+                      raise ValueError()
+                  gain=sum(max(x,0) for x in changes[:14])/14
+                  loss=sum(max(-x,0) for x in changes[:14])/14
+                  for x in changes[14:]:
+                      gain=(13*gain+max(x,0))/14
+                      loss=(13*loss+max(-x,0))/14
+                  rsi=50 if gain==loss==0 else 100 if loss==0 else 100-100/(1+gain/loss)
+                  if not all(math.isfinite(x) for x in (ma50,ma200,momentum,rsi)):
+                      raise ValueError()
+                  print(symbol,'PASS')
+              except urllib.error.HTTPError as e:
+                  print(symbol,'FAIL: HTTP',e.code)
+                  failed=True
+                  if e.code==429:
+                      break
+              except Exception:
+                  print(symbol,'FAIL: connection or invalid data')
+                  failed=True
+          raise SystemExit(int(failed))
+          PY
