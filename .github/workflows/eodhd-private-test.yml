@@ -1,0 +1,40 @@
+name: EODHD private connection test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Validate private connection without exposing data
+        env:
+          EODHD_API_TOKEN: ${{ secrets.EODHD_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os, urllib.request, urllib.parse, urllib.error, json, datetime, math
+          token = os.environ.get("EODHD_API_TOKEN")
+          if not token:
+              raise SystemExit("Missing EODHD_API_TOKEN secret")
+          today = datetime.date.today()
+          query = urllib.parse.urlencode({"api_token": token, "fmt": "json", "period": "d", "from": str(today-datetime.timedelta(days=365))})
+          try:
+              with urllib.request.urlopen("https://eodhd.com/api/eod/INVE-B.ST?" + query, timeout=30) as response:
+                  data = json.load(response)
+          except urllib.error.HTTPError as error:
+              raise SystemExit("Provider HTTP status: " + str(error.code)) from None
+          except Exception:
+              raise SystemExit("Connection or response error") from None
+          if not isinstance(data, list):
+              raise SystemExit("Unexpected provider response")
+          try:
+              dates = {datetime.date.fromisoformat(row["date"]) for row in data if math.isfinite(float(row["adjusted_close"])) and float(row["adjusted_close"]) > 0}
+          except Exception:
+              raise SystemExit("Invalid history format") from None
+          if len(dates) < 200:
+              raise SystemExit("Insufficient valid history for MA200")
+          if (today-max(dates)).days > 7:
+              raise SystemExit("History is stale")
+          print("PASS: connection and history validation. No prices or credentials published.")
+          PY
