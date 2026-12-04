@@ -638,7 +638,7 @@ function audit30(){
 }
 function totals32(accounts){
  let value=0,cost=0,cash=0;const by={btc:0,xrp:0,eth:0};
- for(const a of accounts){cash+=a.cash;for(const h of a.holdings){const v=h.value??(h.qty*h.price);value+=v;cost+=h.profit!=null?v-h.profit:h.qty!=null&&h.avg!=null?h.qty*h.avg:NaN;by[h.asset]+=v;}}
+ for(const a of accounts){cash+=a.cash;for(const h of a.holdings){const v=h.value??(h.qty!=null&&h.price!=null?h.qty*h.price:NaN);value+=v;cost+=h.profit!=null?v-h.profit:h.qty!=null&&h.avg!=null?h.qty*h.avg:NaN;by[h.asset]+=v;}}
  return {value,cost,cash,by,profit:value-cost};
 }
 function audit32(){const a=[{cash:5,holdings:[{asset:'xrp',qty:2,price:8,avg:10}]},{cash:3,holdings:[{asset:'xrp',qty:3,price:8,avg:20},{asset:'eth',qty:1,price:10,avg:5}]}],t=totals32(a);return t.value===50&&t.cost===85&&t.cash===8&&t.by.xrp===40&&t.by.eth===10&&t.profit===-35;}
@@ -685,7 +685,7 @@ function account326(lines){
  const nav=lines.findIndex(x=>/\b(?:innehav|ordrar|transaktion)/i.test(x));
  const top=lines.slice(0,nav>=0?nav:8);
  let account='';
- for(const line of top){const m=line.match(/^(?:ISK\s+|[^\p{L}\d]*[\p{L}\p{N}©€£¢]{1,3}\s+)([\p{L}][\p{L}\d ._-]+?)\s*(?:\s+[vV])?\s*[:›⌄]*$/u);if(m&&!/^\d|^(?:konto|utv|idag)/i.test(m[1]))account=m[1].trim();}
+ for(const line of top){const m=line.match(/^(?:ISK\s+|[^\p{L}\d]*[\p{L}\p{N}©€£¢]{1,3}\s+)([\p{L}][\p{L}\d ._-]+?)\s*(?:\s+[vV])?\s*[:›⌄]*$/u);if(m&&!/^\d|^(?:konto|utv|idag|kr\b|tillg|totalt)/i.test(m[1])&&!/\b(?:kr|SEK)\b/i.test(line))account=m[1].trim();}
  const stop=lines.findIndex(x=>/certifikat|virtune|21shares|wisdomtree|coinshares|valour|bitwise/i.test(x));
  const head=lines.slice(0,stop>=0?stop:20).join(' ');
  const cashLabel=/(?:tillg[\w.]*|tillgängligt)\s*(?:för|for)\s*k[öo]p/i,totalLabel=/totalt\s*v[äa]rde/i;
