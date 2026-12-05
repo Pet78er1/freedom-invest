@@ -949,6 +949,26 @@ function combined327(p,a){
  const sp=num(p.paratusProfit),ap=num(p.avinoProfit);
  return {stock,crypto,cc,total:stock+crypto+cc,cash:cash===null?null:cash+cc,profit:known&&sp!==null&&ap!==null?profit+sp+ap:null};
 }
+
+function portfolioCryptoRC15(){
+ const root=el('portfolio');if(!root)return;
+ let panel=el('portfolioCryptoRC15');if(!panel){panel=add(root,'details','','card');panel.id='portfolioCryptoRC15';root.firstElementChild.after(panel);add(panel,'summary','Mina kryptoinnehav – visa hela portföljen').style.cssText='color:var(--gold2);font-weight:750;cursor:pointer';add(panel,'div').id='portfolioCryptoBodyRC15';}
+ const body=el('portfolioCryptoBodyRC15');body.replaceChildren();
+ const p=read('freedom-invest-portfolio-v1',{}),a=read('freedom-invest-crypto-accounts-v32',[]);
+ const num=v=>v==null||String(v).trim()===''||!Number.isFinite(Number(v))?null:Number(v);
+ const kr=v=>v===null?'—':v.toLocaleString('sv-SE',{maximumFractionDigits:2})+' kr';
+ add(body,'p','Aktiekonto inklusive kontanter: '+kr(num(p.totalValue)));
+ if(!Array.isArray(a)||!a.length){add(body,'p','Inga separata kryptokonton registrerade. Importera under Krypto.');return;}
+ for(const x of a){if(!x||!Array.isArray(x.holdings))continue;add(body,'h3',String(x.name||'Kryptokonto'));for(const h of x.holdings){if(!h)continue;const v=num(h.value)??(num(h.qty)!==null&&num(h.price)!==null?num(h.qty)*num(h.price):null);add(body,'p',String(h.product||'Okänt instrument')+' · '+kr(v));add(body,'p','Antal: '+(h.qty??'—')+' · kursdatum: '+(h.date||'saknas'),'muted');}add(body,'p','Kontanter: '+kr(num(x.cash)),'muted');}
+ let q=null;try{q=combined327(p,a);}catch{}
+ if(!q||!Number.isFinite(q.total)){add(body,'p','Samlat värde ej verifierat. Kontrollera separata konton, dubbletter och saknade värden.');return;}
+ add(body,'p','Kryptoinnehav: '+kr(q.crypto));
+ add(body,'h3','Sammanlagt kontovärde: '+kr(q.total));
+ add(body,'p','Resultat sedan köp: '+kr(q.profit));
+ if(q.total>0)add(body,'p','Aktiekonto: '+(100*q.stock/q.total).toFixed(1)+' % · Kryptokonton: '+(100*(q.crypto+q.cc)/q.total).toFixed(1)+' %');
+ add(body,'p','Kontanter ingår en gång. Äldre manuella kryptosaldon räknas inte med. Sparade värden, ej live; kursdatum kan skilja sig.','muted');
+}
+
 function overview31(){
  const box=el('overview');if(!box)return;el('overviewRisk31')?.remove();el('combined325')?.remove();
  const a=read('freedom-invest-crypto-accounts-v32',[]),p=read('freedom-invest-portfolio-v1',{}),r=combined327(p,a),headline=el('totalValueText');
@@ -1150,6 +1170,7 @@ el('historyFile').onchange=()=>el('historyFilename').textContent=el('historyFile
 el('historyForm').onsubmit=async e=>{e.preventDefault();const status=el('historyStatus');try{const f=el('historyFile').files[0];if(!f||f.size>3000000)throw Error('Välj en CSV på högst 3 MB.');const k=el('historySymbol').value,source=el('historySource').value.trim();if(!source||!el('historyConfirm').checked)throw Error('Bekräfta källa och instrument.');const h=parseCSV(await f.text());h.source=source;const next={...histories,[k]:h};localStorage.setItem(key,JSON.stringify(next));histories=next;render();status.textContent='Kurshistorik sparad och analys beräknad.'}catch(err){status.textContent=err.message}};
 document.querySelectorAll('[data-tab="analysis"],[data-go="analysis"]').forEach(b=>b.addEventListener('click',render));function boot321(label,fn){try{fn();}catch(e){console.error(label,e);const target=el('v321Status');if(target)target.textContent+=' · '+label+' kunde inte starta ('+(e?.name||'Error')+').';}}
 document.addEventListener('portfolioSaved',()=>{boot321('Risköverblick',overview31);boot321('Analys',render);});
+document.querySelectorAll('[data-tab="portfolio"],[data-go="portfolio"]').forEach(b=>b.addEventListener('click',()=>boot321('Samlad portfölj',portfolioCryptoRC15)));document.addEventListener('portfolioSaved',()=>boot321('Samlad portfölj',portfolioCryptoRC15));boot321('Samlad portfölj',portfolioCryptoRC15);
 boot321('Egna bevakningar',initWatchRC4);boot321('Kryptokonton',accounts32);const legacy327=el('cryptoForm')?.closest('article');if(legacy327){const d=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Äldre manuellt kryptoformulär (reserv, ej med i samlad ISK-summa)';legacy327.before(d);d.append(summary,legacy327);}boot321('Risköverblick',overview31);boot321('Analys',render);boot321('Beslut',renderDecisions);
 document.querySelectorAll('[data-tab="crypto"]').forEach(b=>b.addEventListener('click',()=>boot321('Kryptokonton',accounts32)));document.querySelectorAll('[data-tab="overview"],[data-go="overview"]').forEach(b=>b.addEventListener('click',overview31));for(const id of ['portfolioForm','cryptoForm'])el(id)?.addEventListener('submit',()=>queueMicrotask(overview31));
 })();
