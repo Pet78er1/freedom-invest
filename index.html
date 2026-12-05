@@ -950,8 +950,17 @@ function combined327(p,a){
  return {stock,crypto,cc,total:stock+crypto+cc,cash:cash===null?null:cash+cc,profit:known&&sp!==null&&ap!==null?profit+sp+ap:null};
 }
 
+function portfolioStocksRC15(root){
+ const card=root.firstElementChild,p=read('freedom-invest-portfolio-v1',{});
+ const n=v=>v==null||String(v).trim()===''||!Number.isFinite(Number(v))?null:Number(v);
+ const kr=v=>v===null?'—':v.toLocaleString('sv-SE',{maximumFractionDigits:2})+' kr';
+ let summary=el('stockSummaryRC15');if(!summary){summary=document.createElement('div');summary.id='stockSummaryRC15';summary.className='metric';card.querySelector('h2').after(summary);}
+ summary.replaceChildren();const v=['paratus','avino'].map(k=>n(p[k+'Value'])),q=['paratus','avino'].map(k=>n(p[k+'Profit']));
+ add(summary,'p','Totalt aktievärde','muted');add(summary,'h3',kr(v.every(x=>x!==null&&x>=0)?v[0]+v[1]:null));add(summary,'p','Resultat sedan köp: '+kr(q.every(x=>x!==null)?q[0]+q[1]:null));add(summary,'p','Exklusive kontanter · sparade värden, ej live · '+(p.snapshotDate||'datum saknas'),'muted');
+ for(const k of ['paratus','avino']){const row=el(k+'SharesText')?.closest('.holding');if(!row)continue;let value=el(k+'MarketRC15');if(!value){value=add(row.lastElementChild,'div','','muted');value.id=k+'MarketRC15';}value.textContent='Marknadsvärde: '+kr(n(p[k+'Value']));}
+}
 function portfolioCryptoRC15(){
- const root=el('portfolio');if(!root)return;
+ const root=el('portfolio');if(!root)return;portfolioStocksRC15(root);
  let panel=el('portfolioCryptoRC15');if(!panel){panel=add(root,'details','','card');panel.id='portfolioCryptoRC15';root.firstElementChild.after(panel);add(panel,'summary','Mina kryptoinnehav – visa hela portföljen').style.cssText='color:var(--gold2);font-weight:750;cursor:pointer';add(panel,'div').id='portfolioCryptoBodyRC15';}
  const body=el('portfolioCryptoBodyRC15');body.replaceChildren();
  const p=read('freedom-invest-portfolio-v1',{}),a=read('freedom-invest-crypto-accounts-v32',[]);
